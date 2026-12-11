@@ -5,6 +5,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "KORAIL WebApp",
   description: "여행상품/패스 탭 개선",
+  icons: {
+    icon: "/images/org-logo.jpg",
+    apple: "/images/org-logo.jpg",
+  },
 };
 export interface RootLayoutProps {
   children: React.ReactNode;

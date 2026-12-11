@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import useAppStore from "@/stores/appStore";
@@ -14,22 +15,32 @@ const TopAppBar = () => {
       <header className="h-14 shrink-0 bg-[#0B3A5B] text-white flex items-center px-4 justify-between">
         <button
           type="button"
-          onClick={() => router.push("/travel/chat")}
-          className="cursor-pointer p-2 -ml-2"
-          aria-label="채팅 목록으로 이동"
-        >
-          <span className="text-xl">💬</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => router.push("/home")}
-          className="cursor-pointer font-bold tracking-wide"
+          className="cursor-pointer flex items-center gap-2 -ml-1"
+          aria-label="홈으로 이동"
         >
-          KORAIL
+          <div className="relative h-8 w-8 rounded-lg overflow-hidden border border-white/20 shrink-0">
+            <Image
+              src="/images/org-logo.jpg"
+              alt="KORAIL 로고"
+              fill
+              sizes="32px"
+              className="object-cover"
+              priority
+            />
+          </div>
+          <span className="font-bold tracking-wide text-sm">KORAIL</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => router.push("/travel/chat")}
+            className="cursor-pointer p-2"
+            aria-label="채팅 목록으로 이동"
+          >
+            <span className="text-xl">💬</span>
+          </button>
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
