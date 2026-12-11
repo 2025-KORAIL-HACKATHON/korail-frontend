@@ -14,11 +14,13 @@ export default function MatePostCarousel({
   height = 260, // 카드 전체 높이(이미지+텍스트)
   slideBasis = 0.86,
   speedPxPerSec = 35,
+  onSelect,
 }: {
   slides: MateSlide[];
   height?: number;
   slideBasis?: number;
   speedPxPerSec?: number;
+  onSelect?: (slide: MateSlide) => void;
 }) {
   // 2세트로 이어붙여서 무한루프
   const loop = useMemo(() => [...slides, ...slides], [slides]);
@@ -27,6 +29,7 @@ export default function MatePostCarousel({
   const xRef = useRef(0);
   const rafRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
+  const movedRef = useRef(false);
   const lastXRef = useRef(0);
   const lastTsRef = useRef<number | null>(null);
 
@@ -81,11 +84,13 @@ export default function MatePostCarousel({
       className="relative w-full overflow-hidden touch-pan-x"
       onPointerDown={(e) => {
         draggingRef.current = true;
+        movedRef.current = false;
         lastXRef.current = e.clientX;
       }}
       onPointerMove={(e) => {
         if (!draggingRef.current) return;
         const dx = e.clientX - lastXRef.current;
+        if (Math.abs(dx) > 4) movedRef.current = true;
         lastXRef.current = e.clientX;
         xRef.current += dx;
         trackRef.current!.style.transform = `translateX(${xRef.current}px)`;
@@ -97,7 +102,15 @@ export default function MatePostCarousel({
         {loop.map((s, idx) => (
           <article
             key={`${s.title}-${idx}`}
-            className="rounded-3xl border border-neutral-200 bg-white overflow-hidden shadow-sm"
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              if (!movedRef.current) onSelect?.(s);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") onSelect?.(s);
+            }}
+            className="cursor-pointer rounded-3xl border border-neutral-200 bg-white overflow-hidden shadow-sm"
             style={{
               height,
               flex: `0 0 ${slideBasis * 100}%`,

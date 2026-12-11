@@ -10,11 +10,13 @@ export default function RegionCarousel({
   height = 190,
   slideBasis = 0.8,
   speedPxPerSec = 50,
+  onSelect,
 }: {
   slides: Slide[];
   height?: number;
   slideBasis?: number;
   speedPxPerSec?: number;
+  onSelect?: (slide: Slide) => void;
 }) {
   // 2세트만 있으면 충분 (transform 기반)
   const loop = useMemo(() => [...slides, ...slides], [slides]);
@@ -23,6 +25,7 @@ export default function RegionCarousel({
   const xRef = useRef(0);
   const rafRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
+  const movedRef = useRef(false);
   const lastXRef = useRef(0);
   const lastTsRef = useRef<number | null>(null);
 
@@ -83,11 +86,13 @@ export default function RegionCarousel({
       className="relative w-full overflow-hidden touch-pan-x"
       onPointerDown={(e) => {
         draggingRef.current = true;
+        movedRef.current = false;
         lastXRef.current = e.clientX;
       }}
       onPointerMove={(e) => {
         if (!draggingRef.current) return;
         const dx = e.clientX - lastXRef.current;
+        if (Math.abs(dx) > 4) movedRef.current = true;
         lastXRef.current = e.clientX;
         xRef.current += dx;
         if (trackRef.current) {
@@ -105,7 +110,15 @@ export default function RegionCarousel({
         {loop.map((s, idx) => (
           <div
             key={`${s.label}-${idx}`}
-            className="relative bg-neutral-200 overflow-hidden"
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              if (!movedRef.current) onSelect?.(s);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") onSelect?.(s);
+            }}
+            className="cursor-pointer relative rounded-2xl bg-neutral-200 overflow-hidden"
             style={{
               height,
               flex: `0 0 ${slideBasis * 100}%`,

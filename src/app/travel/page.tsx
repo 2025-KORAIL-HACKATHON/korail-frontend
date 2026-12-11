@@ -134,6 +134,9 @@ export default function TravelPage() {
               ]}
               height={190}
               slideBasis={0.95}
+              onSelect={() =>
+                openModalOrGo(() => router.push("/travel/recommend/input"))
+              }
             />
           </div>
         </section>
@@ -165,32 +168,35 @@ export default function TravelPage() {
                 {
                   img: "/images/mate-1.png",
                   title: "1. 여행 프로필 만들기",
-                  desc: "혼자 가기 어려운 체험이나 맛집 같이 가실 분 합니다! 제가 현지 맛집 정보를 많이 알고 있어요.",
+                  desc: "나만의 MBTI, 기상 시간, 음식 취향을 등록해 잘 맞는 동행을 찾아보세요.",
                 },
                 {
                   img: "/images/mate-2.png",
                   title: "2. 모집글 목록 확인",
-                  desc: "혼자 가기 어려운 체험이나 맛집 같이 가실 분 합니다! 제가 현지 맛집 정보를 많이 알고 있어요.",
+                  desc: "전국 기차 여행 메이트 모집글을 둘러보고 마음에 드는 동행을 확인하세요.",
                 },
                 {
                   img: "/images/mate-3.png",
                   title: "3. 여행 정보 입력",
-                  desc: "혼자 가기 어려운 체험이나 맛집 같이 가실 분 합니다! 제가 현지 맛집 정보를 많이 알고 있어요.",
+                  desc: "승차권 예약 정보나 직접 입력으로 나의 일정과 선호 동행 조건을 설정해요.",
                 },
                 {
                   img: "/images/mate-4.png",
                   title: "4. 맞춤형 모집글 확인",
-                  desc: "혼자 가기 어려운 체험이나 맛집 같이 가실 분 합니다! 제가 현지 맛집 정보를 많이 알고 있어요.",
+                  desc: "지역·기간·인원 필터로 나에게 딱 맞는 동행 모집글만 골라볼 수 있어요.",
                 },
                 {
                   img: "/images/mate-5.png",
                   title: "5. AI 모집글 생성",
-                  desc: "혼자 가기 어려운 체험이나 맛집 같이 가실 분 합니다! 제가 현지 맛집 정보를 많이 알고 있어요.",
+                  desc: "입력한 취향 정보를 바탕으로 AI가 매력적인 동행 모집글을 자동으로 작성해줘요.",
                 },
               ]}
               height={270}
               slideBasis={0.9}
               speedPxPerSec={32}
+              onSelect={() =>
+                openModalOrGo(() => router.push("/travel/ko-trip"))
+              }
             />
           </div>
         </section>
