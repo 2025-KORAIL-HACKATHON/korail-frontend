@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTravelProfile } from "@/hooks/useTravelProfile";
 import type { TravelProfile } from "@/types/profile";
 import MobileFrame from "@/components/mobile/MobileFrame";
+import { CERT_KEY } from "@/lib/ticketStorage";
 
 const FOOD = ["한식", "양식", "일식", "중식", "기타"] as const;
 const ETC = ["금연", "금주"] as const;
@@ -69,28 +70,37 @@ function ChipButton({
   );
 }
 
+const EMPTY_PROFILE: TravelProfile = {
+  name: "",
+  nickname: "",
+  gender: "",
+  birth: "",
+  region: "",
+  intro: "",
+  mbti: "",
+  wakeUp: "",
+  food: [],
+  etc: [],
+  avatarSeed: "K",
+};
+
 export default function TravelProfilePage() {
   const router = useRouter();
   const { profile, ready, upsert } = useTravelProfile();
 
-  const initial = useMemo<TravelProfile>(() => {
-    if (profile) return profile;
-    return {
-      name: "",
-      nickname: "",
-      gender: "",
-      birth: "",
-      region: "",
-      intro: "",
-      mbti: "",
-      wakeUp: "",
-      food: [],
-      etc: [],
-      avatarSeed: "K",
-    };
-  }, [profile]);
+  const [form, setForm] = useState<TravelProfile>(EMPTY_PROFILE);
+  const [certified, setCertified] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const [form, setForm] = useState<TravelProfile>(initial);
+  useEffect(() => {
+    if (ready && profile) {
+      setForm(profile);
+    }
+  }, [ready, profile]);
+
+  useEffect(() => {
+    setCertified(localStorage.getItem(CERT_KEY) === "true");
+  }, []);
 
   if (!ready) return null;
 
@@ -107,6 +117,17 @@ export default function TravelProfilePage() {
   };
 
   const onSave = () => {
+    if (
+      !form.name.trim() ||
+      !form.nickname.trim() ||
+      !form.gender ||
+      !form.birth ||
+      !form.region
+    ) {
+      setErrorMsg("이름, 닉네임, 성별, 생년월일, 거주 지역은 필수 입력입니다.");
+      return;
+    }
+    setErrorMsg("");
     const seed = (form.nickname || form.name || "K").trim().slice(0, 1) || "K";
     upsert({ ...form, avatarSeed: seed.toUpperCase() });
     router.push("/travel");
@@ -162,9 +183,13 @@ export default function TravelProfilePage() {
 
             <button
               type="button"
-              className="mt-3 rounded-full bg-sky-500 px-6 py-2 text-xs font-semibold text-white"
+              onClick={() => router.push("/auth/verify")}
+              className={cn(
+                "cursor-pointer mt-3 rounded-full px-6 py-2 text-xs font-semibold text-white",
+                certified ? "bg-emerald-500" : "bg-sky-500"
+              )}
             >
-              본인인증
+              {certified ? "본인인증 완료 ✓" : "본인인증"}
             </button>
           </div>
 
@@ -178,7 +203,7 @@ export default function TravelProfilePage() {
               <Label>이름*</Label>
               <input
                 className="h-12 w-full rounded-xl border border-neutral-200 px-4 text-sm outline-none focus:border-sky-400"
-                placeholder="Placeholder"
+                placeholder="홍길동"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
@@ -347,6 +372,11 @@ export default function TravelProfilePage() {
 
         {/* 하단 저장 버튼(스크린샷처럼 크게 고정) */}
         <div className="shrink-0 bg-white px-5 pb-5 pt-3 shadow-[0_-10px_30px_rgba(0,0,0,0.10)]">
+          {errorMsg ? (
+            <div className="mb-2 text-center text-xs font-semibold text-rose-500">
+              {errorMsg}
+            </div>
+          ) : null}
           <button
             type="button"
             onClick={onSave}
