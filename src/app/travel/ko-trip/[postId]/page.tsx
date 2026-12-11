@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
 import type { TripPost } from "@/lib/koTripMock";
 import { mockPosts } from "@/lib/koTripMock";
+import { getPostById } from "@/lib/koTripStorage";
+import { useTravelProfile } from "@/hooks/useTravelProfile";
 
 function IconBack() {
   return (
@@ -77,7 +79,10 @@ function ProfileModal({
             </div>
 
             <div className="mt-3 flex gap-2 flex-wrap">
-              {["#아침형", "#한식", "#enfp", "#금연"].map((t) => (
+              {(post.authorTags?.length
+                ? post.authorTags
+                : ["#아침형", "#한식", "#ENFP", "#금연"]
+              ).map((t) => (
                 <span
                   key={t}
                   className="px-3 py-1 rounded-full bg-neutral-100 text-xs text-neutral-600"
@@ -96,31 +101,64 @@ function ProfileModal({
 export default function KoTripDetailPage() {
   const router = useRouter();
   const params = useParams();
+  const { profile } = useTravelProfile();
 
   const postIdRaw = (params as { postId?: string | string[] })?.postId;
   const postId = Array.isArray(postIdRaw) ? postIdRaw[0] : postIdRaw;
 
-  const post = useMemo(() => {
-    if (!postId) return mockPosts[0];
-    return mockPosts.find((p) => p.id === postId) ?? mockPosts[0];
-  }, [postId]);
-
+  const [post, setPost] = useState<TripPost>(mockPosts[0]);
   const [openProfile, setOpenProfile] = useState(false);
 
-  // 목록 페이지와 동일한 썸네일 규칙
-  const thumb =
-    post.purposeImages?.[Number(post.id) % (post.purposeImages?.length ?? 1)];
+  useEffect(() => {
+    setPost(getPostById(postId));
+  }, [postId]);
+
+  const thumb = post.purposeImages?.[0] ?? "/images/travel.png";
 
   const chips = useMemo(() => {
-    const arr: string[] = [];
-    arr.push(`${post.start} ~ ${post.end} ${post.daysText}`);
-    arr.push("2명 모집"); // 더미
-    arr.push("중간"); // 더미
-    arr.push("인당 30만원대"); // 더미
-    // purposeImages가 9장이라면 "목적 3개" 같은 더미도 가능
-    arr.push("여행 목적"); // 더미
-    return arr;
+    return [
+      `${post.start} ~ ${post.end} ${post.daysText}`,
+      `${post.region}`,
+      `${post.people} 모집`,
+      `일정 강도: ${post.intensity}`,
+      `예산 ${post.budget}`,
+      post.purpose,
+    ].filter(Boolean);
   }, [post]);
+
+  const matchHighlights = useMemo(() => {
+    const items: string[] = [];
+    if (profile?.region && post.region === profile.region) {
+      items.push(`관심/거주 지역(${post.region}) 일치`);
+    } else {
+      items.push(`여행 지역(${post.region}) 추천 코스 연계`);
+    }
+
+    let prefMatch = 0;
+    if (
+      profile?.mbti &&
+      post.companionSummary.toUpperCase().includes(profile.mbti.toUpperCase())
+    ) {
+      prefMatch += 1;
+    }
+    if (
+      profile?.food?.some((f) => post.companionSummary.includes(f))
+    ) {
+      prefMatch += 1;
+    }
+    if (
+      profile?.etc?.some((e) => post.companionSummary.includes(e))
+    ) {
+      prefMatch += 1;
+    }
+
+    items.push(
+      prefMatch > 0
+        ? `내 프로필 여행 취향 ${prefMatch}건 일치`
+        : "여행 취향 3건 유사 (AI 추천)"
+    );
+    return items;
+  }, [post, profile]);
 
   return (
     <MobileFrame showTopBar={false} showBottomBar={false}>
@@ -190,12 +228,14 @@ export default function KoTripDetailPage() {
           <div className="mt-6">
             <div className="font-black mb-2">매칭 점수</div>
             <div className="flex flex-col gap-2">
-              {["여행 상품 1건 동일", "여행 취향 3건 동일"].map((t) => (
+              {matchHighlights.map((t) => (
                 <div
                   key={t}
                   className="h-10 rounded-xl shadow px-3 flex items-center gap-2 text-sm"
                 >
-                  <span className="h-5 w-5 rounded-full bg-neutral-200" />
+                  <span className="h-5 w-5 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-xs font-bold">
+                    ✓
+                  </span>
                   <span className="flex-1">{t}</span>
                 </div>
               ))}
@@ -204,8 +244,8 @@ export default function KoTripDetailPage() {
 
           <div className="mt-6">
             <div className="font-black mb-2">동행자 관련 정보</div>
-            <div className="rounded-xl shadow p-4 text-sm text-neutral-600">
-              동행자 조건/취향 요약이 들어갑니다.
+            <div className="rounded-xl shadow p-4 text-sm text-neutral-600 leading-relaxed">
+              {post.companionSummary}
             </div>
           </div>
 

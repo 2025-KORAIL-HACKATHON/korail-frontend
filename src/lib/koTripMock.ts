@@ -8,14 +8,31 @@ export type TripPost = {
   start: string;
   end: string;
   daysText: string;
+  region: string;
+  period: string;
+  people: string;
+  intensity: string;
+  budget: string;
+  purpose: string;
+  mateTypes: string[];
+  companionSummary: string;
+  authorTags: string[];
   purposeImages: string[];
 };
 
 export type ChatRoom = {
   id: string;
-  name: string; // 트랙션 팀원 / 닉네임 등
+  postId?: string;
+  name: string;
   lastText: string;
-  lastAgo: string; // "1 day ago"
+  lastAgo: string;
+  updatedAt?: number;
+};
+
+export type KoTripFilter = {
+  region: string | null;
+  period: string | null;
+  people: string | null;
 };
 
 export const PURPOSE_IMAGE_LIST = [
@@ -30,115 +47,176 @@ export const PURPOSE_IMAGE_LIST = [
   "/images/sns.png",
 ] as const;
 
-// -----------------------------
-// 랜덤 더미 데이터 소스
-// -----------------------------
-const TITLES = [
-  "맛집 같이 가실 분 구해요",
-  "혼자 가기 아쉬운 여행",
-  "힐링 여행 메이트 구합니다",
-  "사진 찍으러 같이 가요",
-  "자유롭게 여행하실 분",
-  "현지 투어 함께하실 분",
-  "핫플 위주로 같이 돌아요",
-  "가볍게 1박2일 다녀요",
-];
+export const PURPOSE_IMAGE_MAP: Record<string, string> = {
+  "체험·액티비티": "/images/leisure.png",
+  "문화·예술·역사": "/images/culture.png",
+  "자연과 함께": "/images/nature.png",
+  "여유롭게 힐링": "/images/cozy.png",
+  "관광보다 먹방": "/images/meal.png",
+  "쇼핑은 열정적으로": "/images/shopping.png",
+  "여행지 느낌 물씬": "/images/travel.png",
+  "유명 관광지 필수": "/images/visit.png",
+  "SNS 핫플": "/images/sns.png",
+};
 
-const DESCS = [
-  "혼자 가기 어려운 체험이나 맛집 같이 가실 분 구합니다! 제가 현지 맛집 정보를 많이 알고 있어요.",
-  "일정은 유동적으로 조정 가능하고, 편하게 같이 다녀요!",
-  "여유롭게 구경하고 카페도 들르는 스타일이에요. 부담 없이 연락 주세요.",
-  "사진 찍는 거 좋아하시는 분 환영합니다. 인생샷 코스 짜볼게요.",
-  "맛집 위주로 다니고, 이동은 최소로 하고 싶어요. 느긋하게 즐겨요.",
-  "유명 관광지 + 로컬 코스 섞어서 가려구요. 같이 계획해요!",
-];
-
-const NICKNAMES = [
-  "트랙션 팀원",
-  "여행러버",
-  "코레일덕후",
-  "혼행러",
-  "맛집헌터",
-  "사진장인",
-  "힐링매니아",
-  "핫플수집가",
-];
-
-const AGE_GROUPS = ["20대", "30대", "40대", "50대"] as const;
-const GENDERS = ["여자", "남자"] as const;
-
-const DATE_SETS = [
-  { start: "25.12.14", end: "25.12.15", daysText: "(2일)" },
-  { start: "25.12.20", end: "25.12.22", daysText: "(3일)" },
-  { start: "26.01.03", end: "26.01.03", daysText: "(당일)" },
-  { start: "26.01.10", end: "26.01.13", daysText: "(4일)" },
-  { start: "26.02.01", end: "26.02.02", daysText: "(2일)" },
-] as const;
-
-// -----------------------------
-// 유틸
-// -----------------------------
-const rand = <T>(arr: readonly T[]) =>
-  arr[Math.floor(Math.random() * arr.length)];
-
-const shuffle = <T>(arr: readonly T[]) =>
-  [...arr].sort(() => Math.random() - 0.5);
-
-// 9장 중에서 몇 장만 쓰고 싶으면 이 함수 사용 (기본: 9장 전부)
-const pickSome = <T>(arr: readonly T[], count: number) =>
-  shuffle(arr).slice(0, Math.max(0, Math.min(count, arr.length)));
-
-// -----------------------------
-// mockPosts (전부 랜덤 생성)
-// -----------------------------
-export const mockPosts: TripPost[] = Array.from({ length: 6 }).map((_, i) => {
-  const date = rand(DATE_SETS);
-
-  return {
-    id: String(i + 1),
-    title: rand(TITLES),
-    desc: rand(DESCS),
-    nickname: i === 0 ? "트랙션 팀원" : rand(NICKNAMES),
-    ageGroup: rand(AGE_GROUPS),
-    gender: rand(GENDERS),
-    start: date.start,
-    end: date.end,
-    daysText: date.daysText,
-
-    // (1) 9장 전부 랜덤 순서로 넣기
-    purposeImages: shuffle(PURPOSE_IMAGE_LIST),
-
-    // (2) 만약 “대표 이미지만 1~3장”만 쓰고 싶으면 위 대신 아래로 바꿔
-    // purposeImages: pickSome(PURPOSE_IMAGE_LIST, rand([1, 2, 3] as const)),
-  };
-});
-
-// -----------------------------
-// mockRooms (그대로 두거나 랜덤화 가능)
-// -----------------------------
-export const mockRooms: ChatRoom[] = [
+export const mockPosts: TripPost[] = [
   {
-    id: "room-traction",
-    name: "트랙션 팀원",
-    lastText: "채팅 내용 입니다. 채팅 내용 입니다. 채팅 내용 입니다…",
-    lastAgo: "1 day ago",
+    id: "1",
+    title: "부산 해운대·광안리 맛집 같이 가실 분 구해요",
+    desc: "혼자 가기 어려운 해산물 맛집과 광안리 오션뷰 카페 같이 가실 분 구합니다! 제가 부산 현지 맛집 정보를 많이 알고 있어요.",
+    nickname: "트랙션 팀원",
+    ageGroup: "20대",
+    gender: "여자",
+    start: "25.12.14",
+    end: "25.12.15",
+    daysText: "(2일)",
+    region: "부산",
+    period: "1박2일",
+    people: "2명",
+    intensity: "중간",
+    budget: "20-29만원",
+    purpose: "관광보다 먹방",
+    mateTypes: ["식사 동행", "포토 동행"],
+    companionSummary:
+      "성별: 무관 / 연령대: 20대 / MBTI: ENFP / 기상: 유연함 / 음식: 한식, 해산물 / 금연",
+    authorTags: ["#유연함", "#한식", "#ENFP", "#금연"],
+    purposeImages: ["/images/meal.png", "/images/sns.png"],
   },
   {
+    id: "2",
+    title: "강릉 바다 보며 여유롭게 힐링 메이트 구합니다",
+    desc: "안목해변 커피거리랑 중앙시장 들르면서 천천히 쉬다 오는 일정이에요. 사진 찍는 것도 좋아하시는 분 환영합니다.",
+    nickname: "힐링매니아",
+    ageGroup: "30대",
+    gender: "남자",
+    start: "25.12.20",
+    end: "25.12.22",
+    daysText: "(3일)",
+    region: "강원",
+    period: "2박3일",
+    people: "3명",
+    intensity: "여유",
+    budget: "30-39만원",
+    purpose: "여유롭게 힐링",
+    mateTypes: ["부분 동행", "포토 동행"],
+    companionSummary:
+      "성별: 무관 / 연령대: 20~30대 / MBTI: INFP / 기상: 아침형 / 음식: 양식 / 금연",
+    authorTags: ["#아침형", "#양식", "#INFP", "#금연"],
+    purposeImages: ["/images/cozy.png", "/images/nature.png"],
+  },
+  {
+    id: "3",
+    title: "서울 성수·익선동 SNS 핫플 원데이 투어",
+    desc: "주말 당일치기로 팝업스토어랑 감성 카페 위주로 돌 예정입니다! 서로 인생샷 찍어주실 분 편하게 연락 주세요.",
+    nickname: "핫플수집가",
+    ageGroup: "20대",
+    gender: "여자",
+    start: "26.01.03",
+    end: "26.01.03",
+    daysText: "(당일)",
+    region: "서울",
+    period: "당일",
+    people: "2명",
+    intensity: "강행군",
+    budget: "10-19만원",
+    purpose: "SNS 핫플",
+    mateTypes: ["포토 동행", "투어 동행"],
+    companionSummary:
+      "성별: 여성 / 연령대: 20대 / MBTI: ESFJ / 기상: 아침형 / 음식: 일식 / 금연",
+    authorTags: ["#아침형", "#일식", "#ESFJ", "#금연"],
+    purposeImages: ["/images/sns.png", "/images/shopping.png"],
+  },
+  {
+    id: "4",
+    title: "전주 한옥마을 먹방 & 야경 산책 동행",
+    desc: "KTX 타고 전주 가서 한옥마을 먹거리 투어하고 남부시장 야시장까지 같이 다녀요. 일정은 유동적으로 맞춰요!",
+    nickname: "맛집헌터",
+    ageGroup: "30대",
+    gender: "남자",
+    start: "26.01.10",
+    end: "26.01.11",
+    daysText: "(2일)",
+    region: "전라도",
+    period: "1박2일",
+    people: "4명 이상",
+    intensity: "중간",
+    budget: "20-29만원",
+    purpose: "문화·예술·역사",
+    mateTypes: ["식사 동행", "전체 동행"],
+    companionSummary:
+      "성별: 무관 / 연령대: 무관 / MBTI: ENTP / 기상: 유연함 / 음식: 한식",
+    authorTags: ["#유연함", "#한식", "#ENTP"],
+    purposeImages: ["/images/culture.png", "/images/visit.png"],
+  },
+  {
+    id: "5",
+    title: "제주 올레길 자연 힐링 + 로컬 투어 함께해요",
+    desc: "오름 트레킹이랑 해안도로 드라이브 같이 하실 분 구합니다. 3박 4일 동안 알차게 자연 풍경 즐겨요!",
+    nickname: "사진장인",
+    ageGroup: "20대",
+    gender: "남자",
+    start: "26.01.15",
+    end: "26.01.18",
+    daysText: "(4일)",
+    region: "제주",
+    period: "3박 이상",
+    people: "3명",
+    intensity: "중간",
+    budget: "40-49만원",
+    purpose: "자연과 함께",
+    mateTypes: ["투어 동행", "숙박 공유"],
+    companionSummary:
+      "성별: 무관 / 연령대: 20~30대 / MBTI: ISFP / 기상: 아침형 / 음식: 한식 / 금주",
+    authorTags: ["#아침형", "#한식", "#ISFP", "#금주"],
+    purposeImages: ["/images/nature.png", "/images/leisure.png"],
+  },
+  {
+    id: "6",
+    title: "강원 속초 액티비티 + 중앙시장 투어",
+    desc: "케이블카, 서핑 체험하고 저녁에 닭강정이랑 회 같이 드실 분! 밝고 에너지 넘치는 동행 환영해요.",
+    nickname: "코레일덕후",
+    ageGroup: "20대",
+    gender: "여자",
+    start: "26.02.01",
+    end: "26.02.02",
+    daysText: "(2일)",
+    region: "강원",
+    period: "1박2일",
+    people: "2명",
+    intensity: "강행군",
+    budget: "20-29만원",
+    purpose: "체험·액티비티",
+    mateTypes: ["전체 동행", "식사 동행"],
+    companionSummary:
+      "성별: 무관 / 연령대: 20대 / MBTI: ESTP / 기상: 아침형 / 음식: 기타 / 금연",
+    authorTags: ["#아침형", "#ESTP", "#금연"],
+    purposeImages: ["/images/leisure.png", "/images/travel.png"],
+  },
+];
+
+export const mockRooms: ChatRoom[] = [
+  {
     id: "room-1",
-    name: "닉네임",
-    lastText: "채팅 내용 입니다. 채팅 내용 입니다. 채팅 내용 입니다…",
-    lastAgo: "1 day ago",
+    postId: "1",
+    name: "트랙션 팀원",
+    lastText: "안녕하세요! 부산 해운대 맛집 일정 같이 조율해볼까요?",
+    lastAgo: "10분 전",
+    updatedAt: 1734100000000,
   },
   {
     id: "room-2",
-    name: "닉네임",
-    lastText: "채팅 내용 입니다. 채팅 내용 입니다. 채팅 내용 입니다…",
-    lastAgo: "1 day ago",
+    postId: "2",
+    name: "힐링매니아",
+    lastText: "강릉역에서 11시쯤 만나면 딱 좋을 것 같아요!",
+    lastAgo: "1시간 전",
+    updatedAt: 1734096400000,
   },
   {
     id: "room-3",
-    name: "닉네임",
-    lastText: "채팅 내용 입니다. 채팅 내용 입니다. 채팅 내용 입니다…",
-    lastAgo: "1 day ago",
+    postId: "3",
+    name: "핫플수집가",
+    lastText: "성수 팝업 리스트 정리해봤는데 한번 봐주실래요?",
+    lastAgo: "1일 전",
+    updatedAt: 1734010000000,
   },
 ];

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
+import { clearFilter, loadFilter, saveFilter } from "@/lib/koTripStorage";
 
 function IconBack() {
   return (
@@ -50,15 +51,23 @@ export default function KoTripFilterPage() {
   const [period, setPeriod] = useState<string | null>(null);
   const [people, setPeople] = useState<string | null>(null);
 
+  useEffect(() => {
+    const saved = loadFilter();
+    setRegion(saved.region);
+    setPeriod(saved.period);
+    setPeople(saved.people);
+  }, []);
+
   const applyFilter = () => {
-    /**
-     * 지금은 단순 이동
-     * 나중에:
-     *  - zustand store
-     *  - query string (?region=서울&period=1박2일)
-     * 로 확장 가능
-     */
+    saveFilter({ region, period, people });
     router.push("/travel/ko-trip");
+  };
+
+  const resetFilter = () => {
+    clearFilter();
+    setRegion(null);
+    setPeriod(null);
+    setPeople(null);
   };
 
   return (
@@ -88,7 +97,7 @@ export default function KoTripFilterPage() {
                 <Chip
                   key={r}
                   active={region === r}
-                  onClick={() => setRegion(r)}
+                  onClick={() => setRegion((prev) => (prev === r ? null : r))}
                 >
                   {r}
                 </Chip>
@@ -104,7 +113,7 @@ export default function KoTripFilterPage() {
                 <Chip
                   key={p}
                   active={period === p}
-                  onClick={() => setPeriod(p)}
+                  onClick={() => setPeriod((prev) => (prev === p ? null : p))}
                 >
                   {p}
                 </Chip>
@@ -120,7 +129,7 @@ export default function KoTripFilterPage() {
                 <Chip
                   key={p}
                   active={people === p}
-                  onClick={() => setPeople(p)}
+                  onClick={() => setPeople((prev) => (prev === p ? null : p))}
                 >
                   {p}
                 </Chip>
@@ -130,11 +139,18 @@ export default function KoTripFilterPage() {
         </div>
 
         {/* 하단 버튼 */}
-        <div className="shrink-0 px-5 py-4 border-t bg-white">
+        <div className="shrink-0 px-5 py-4 border-t bg-white flex gap-3">
+          <button
+            type="button"
+            onClick={resetFilter}
+            className="cursor-pointer w-1/3 h-12 rounded-2xl bg-neutral-100 text-neutral-700 font-bold text-sm"
+          >
+            초기화
+          </button>
           <button
             type="button"
             onClick={applyFilter}
-            className="w-full h-12 rounded-2xl bg-sky-500 text-white font-bold"
+            className="cursor-pointer flex-1 h-12 rounded-2xl bg-sky-500 text-white font-bold"
           >
             조건 적용하기
           </button>

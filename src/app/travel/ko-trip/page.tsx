@@ -1,14 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
-import { mockPosts, TripPost } from "@/lib/koTripMock";
+import { KoTripFilter, TripPost } from "@/lib/koTripMock";
 import {
+  clearFilter,
   getBool,
   KO_MATE_INPUT_KEY,
   KO_TRIP_CREATED_KEY,
+  loadFilter,
+  loadPosts,
 } from "@/lib/koTripStorage";
 import Modal from "@/components/common/Modal";
 
@@ -72,8 +75,7 @@ function NeedInfoModal({
 }
 
 function PostCard({ p, onClick }: { p: TripPost; onClick: () => void }) {
-  const thumb =
-    p.purposeImages?.[Number(p.id) % (p.purposeImages?.length ?? 1)];
+  const thumb = p.purposeImages?.[0] ?? "/images/travel.png";
 
   return (
     <button
@@ -136,11 +138,35 @@ export default function KoTripPage() {
   const [hasInfo, setHasInfo] = useState(false);
   const [hasCreatedOnce, setHasCreatedOnce] = useState(false);
   const [needModalOpen, setNeedModalOpen] = useState(false);
+  const [posts, setPosts] = useState<TripPost[]>([]);
+  const [filter, setFilter] = useState<KoTripFilter>({
+    region: null,
+    period: null,
+    people: null,
+  });
 
   useEffect(() => {
     setHasInfo(getBool(KO_MATE_INPUT_KEY));
     setHasCreatedOnce(getBool(KO_TRIP_CREATED_KEY));
+    setPosts(loadPosts());
+    setFilter(loadFilter());
   }, []);
+
+  const filteredPosts = useMemo(() => {
+    return posts.filter((p) => {
+      if (filter.region && p.region !== filter.region) return false;
+      if (filter.period && p.period !== filter.period) return false;
+      if (filter.people && p.people !== filter.people) return false;
+      return true;
+    });
+  }, [posts, filter]);
+
+  const hasActiveFilter = !!(filter.region || filter.period || filter.people);
+
+  const onResetFilter = () => {
+    clearFilter();
+    setFilter({ region: null, period: null, people: null });
+  };
 
   const guardOrRun = (action: () => void) => {
     if (!hasInfo || !hasCreatedOnce) {
@@ -215,15 +241,58 @@ export default function KoTripPage() {
           </div>
         </header>
 
+        {/* 적용된 필터 표시 */}
+        {hasActiveFilter && (
+          <div className="shrink-0 px-5 pt-2 pb-1 flex items-center gap-2 flex-wrap">
+            {filter.region && (
+              <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold">
+                {filter.region}
+              </span>
+            )}
+            {filter.period && (
+              <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold">
+                {filter.period}
+              </span>
+            )}
+            {filter.people && (
+              <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold">
+                {filter.people}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onResetFilter}
+              className="cursor-pointer ml-auto text-xs text-neutral-500 underline"
+            >
+              필터 초기화
+            </button>
+          </div>
+        )}
+
         {/* PostCard 클릭 → 상세 페이지 */}
         <div className="flex-1 min-h-0 overflow-y-auto px-5">
-          {mockPosts.map((p) => (
-            <PostCard
-              key={p.id}
-              p={p}
-              onClick={() => router.push(`/travel/ko-trip/${p.id}`)}
-            />
-          ))}
+          {filteredPosts.length === 0 ? (
+            <div className="py-16 text-center text-sm text-neutral-500">
+              조건에 맞는 모집글이 없습니다.
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={onResetFilter}
+                  className="cursor-pointer h-9 px-4 rounded-full bg-sky-500 text-white text-xs font-bold"
+                >
+                  전체 모집글 보기
+                </button>
+              </div>
+            </div>
+          ) : (
+            filteredPosts.map((p) => (
+              <PostCard
+                key={p.id}
+                p={p}
+                onClick={() => router.push(`/travel/ko-trip/${p.id}`)}
+              />
+            ))
+          )}
         </div>
 
         <div className="shrink-0 px-5 p-5">
