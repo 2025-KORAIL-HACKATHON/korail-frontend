@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
 import { useRecommendStore } from "@/stores/recommendStore";
 import { useInView } from "@/hooks/useInView";
+import { addMyTicket } from "@/lib/ticketStorage";
 
 type Ticket = {
   trainNo: string;
@@ -218,112 +219,173 @@ function NormalCard({
   );
 }
 
+function periodToDayCount(period?: string) {
+  if (period === "당일") return 1;
+  if (period === "1박2일") return 2;
+  if (period === "2박3일") return 3;
+  if (period === "3박4일") return 4;
+  return 5;
+}
+
 export default function ItineraryPage() {
   const router = useRouter();
   const { input } = useRecommendStore();
   const [activeDay, setActiveDay] = useState(1);
+  const [reservedToast, setReservedToast] = useState("");
 
-  if (!input) {
-    router.replace("/travel/recommend/input");
-    return null;
-  }
-  if (input.travelType !== "FREE") {
-    router.replace("/travel/recommend/packages");
-    return null;
-  }
+  useEffect(() => {
+    if (!input) {
+      router.replace("/travel/recommend/input");
+      return;
+    }
+    if (input.travelType !== "FREE") {
+      router.replace("/travel/recommend/packages");
+    }
+  }, [input, router]);
 
-  const dep = input.region1 || "대전";
-  const arr = input.region2 || "강릉";
-  //  더미 승차권(가는/오는)
-  const goTicket: Ticket = {
-    trainNo: "KTX-이음 809",
-    departTime: "09:55",
-    arriveTime: "11:58",
-    from: dep,
-    to: arr,
-    price: 27600,
-    badgeText: "M 5% 적립",
-  };
+  const dep = input?.region1 || "대전";
+  const arr = input?.region2 || "강릉";
+  const purposeLabel = input?.purposes?.[0] || "추천 명소";
+  const dayCount = periodToDayCount(input?.period);
 
-  const backTicket: Ticket = {
-    trainNo: "KTX-이음 820",
-    departTime: "19:10",
-    arriveTime: "21:15",
-    from: arr,
-    to: dep,
-    price: 27600,
-    badgeText: "M 5% 적립",
-  };
-
-  //  더미 일정(마지막날에 “오는 승차권” 추가)
   const days: DayPlan[] = useMemo(() => {
-    const base: DayPlan[] = [
-      {
-        day: 1,
-        heroTitle: arr,
-        items: [
-          { kind: "TICKET", title: "가는 승차권 맞춤 추천", ticket: goTicket },
-          {
-            kind: "NORMAL",
-            title: `${arr} 시티 호텔`,
-            desc: "체크인 / 짐 보관 / 휴식",
-            badge: "★ 코레일 제휴 상품",
-          },
-          {
-            kind: "NORMAL",
-            title: `${arr} 중앙 시장`,
-            desc: `${arr} 간식거리가 모여있는 전통시장`,
-          },
-          {
-            kind: "NORMAL",
-            title: "히슬라아트월드",
-            desc: "바다 앞 갤러리 감상",
-          },
-          {
-            kind: "NORMAL",
-            title: "순두부 젤라또",
-            desc: "로컬 디저트 맛보기",
-          },
-          {
-            kind: "NORMAL",
-            title: `${arr} 맛집`,
-            desc: "현지인 추천 맛집 방문",
-          },
-          {
-            kind: "NORMAL",
-            title: "안목 해변",
-            desc: "커피거리 + 바다 뷰 감상",
-          },
-          { kind: "NORMAL", title: `${arr} 시티 호텔`, desc: "휴식 / 취침" },
-        ],
-      },
-      {
-        day: 2,
-        heroTitle: arr,
-        items: [
-          { kind: "NORMAL", title: "브런치 카페", desc: "여유로운 아침 식사" },
-          {
-            kind: "NORMAL",
-            title: "바다 산책 코스",
-            desc: "해변 산책 + 사진 스팟",
-          },
-          {
-            kind: "NORMAL",
-            title: "기념품 쇼핑",
-            desc: "로컬샵 / 시장에서 쇼핑",
-          },
-          //  마지막날 “오는 승차권”
-          {
-            kind: "TICKET",
-            title: "오는 승차권 맞춤 추천",
-            ticket: backTicket,
-          },
-        ],
-      },
+    const goTicket: Ticket = {
+      trainNo: "KTX-이음 809",
+      departTime: "09:55",
+      arriveTime: "11:58",
+      from: dep,
+      to: arr,
+      price: 27600,
+      badgeText: "M 5% 적립",
+    };
+
+    const backTicket: Ticket = {
+      trainNo: "KTX-이음 820",
+      departTime: "19:10",
+      arriveTime: "21:15",
+      from: arr,
+      to: dep,
+      price: 27600,
+      badgeText: "M 5% 적립",
+    };
+
+    const middleSpots: TimelineItem[][] = [
+      [
+        {
+          kind: "NORMAL",
+          title: `${arr} 시티 호텔`,
+          desc: "체크인 / 짐 보관 / 휴식",
+          badge: "★ 코레일 제휴 상품",
+        },
+        {
+          kind: "NORMAL",
+          title: `${arr} 중앙 시장`,
+          desc: `${arr} 간식거리가 모여있는 전통시장`,
+        },
+        {
+          kind: "NORMAL",
+          title: `${arr} ${purposeLabel} 대표 스팟`,
+          desc: `선택하신 '${purposeLabel}' 취향에 맞춘 핵심 코스`,
+        },
+        {
+          kind: "NORMAL",
+          title: `${arr} 로컬 디저트 카페`,
+          desc: "현지 인기 디저트 & 커피 타임",
+        },
+        {
+          kind: "NORMAL",
+          title: `${arr} 야경 산책 코스`,
+          desc: "저녁 식사 후 감성 야경 감상",
+        },
+      ],
+      [
+        { kind: "NORMAL", title: "브런치 카페", desc: "여유로운 아침 식사" },
+        {
+          kind: "NORMAL",
+          title: `${arr} 힐링 산책로`,
+          desc: "사진 스팟 & 자연 풍경 감상",
+        },
+        {
+          kind: "NORMAL",
+          title: "현지인 추천 맛집",
+          desc: `${arr} 대표 향토 음식 점심`,
+        },
+        {
+          kind: "NORMAL",
+          title: "기념품 쇼핑",
+          desc: "로컬샵 / 특산품 거리 방문",
+        },
+      ],
+      [
+        {
+          kind: "NORMAL",
+          title: `${arr} 문화·전시 공간`,
+          desc: "지역 특색 갤러리 및 체험 프로그램",
+        },
+        {
+          kind: "NORMAL",
+          title: "오션/파크 뷰 카페",
+          desc: "풍경과 함께하는 오후 티타임",
+        },
+        {
+          kind: "NORMAL",
+          title: `${arr} 핫플 골목 투어`,
+          desc: "SNS 인기 스팟 & 저녁 식사",
+        },
+      ],
     ];
 
-    return base;
-  }, [arr]);
+    return Array.from({ length: dayCount }).map((_, idx) => {
+      const dayNum = idx + 1;
+      const items: TimelineItem[] = [];
+
+      if (dayNum === 1) {
+        items.push({
+          kind: "TICKET",
+          title: "가는 승차권 맞춤 추천",
+          ticket: goTicket,
+        });
+      }
+
+      const pool = middleSpots[idx % middleSpots.length];
+      items.push(...pool);
+
+      if (dayNum === dayCount) {
+        items.push({
+          kind: "TICKET",
+          title: "오는 승차권 맞춤 추천",
+          ticket: backTicket,
+        });
+      }
+
+      return {
+        day: dayNum,
+        heroTitle: arr,
+        items,
+      };
+    });
+  }, [arr, dep, dayCount, purposeLabel]);
+
+  if (!input || input.travelType !== "FREE") {
+    return null;
+  }
+
+  const handleReserveTicket = (ticket: Ticket) => {
+    addMyTicket({
+      trainNo: ticket.trainNo,
+      departTime: ticket.departTime,
+      arriveTime: ticket.arriveTime,
+      from: ticket.from,
+      to: ticket.to,
+      date: input.startDate || "2025-12-14",
+      price: ticket.price,
+      kind: "TRAIN",
+    });
+    setReservedToast(`${ticket.trainNo} 승차권이 나의 티켓에 예매되었습니다.`);
+    setTimeout(() => {
+      router.push("/my-ticket");
+    }, 900);
+  };
 
   const current = days.find((d) => d.day === activeDay) ?? days[0];
 
@@ -405,7 +467,7 @@ export default function ItineraryPage() {
                         <TicketCard
                           title={it.title}
                           ticket={it.ticket}
-                          onGoReserve={() => router.push("/ticket")}
+                          onGoReserve={() => handleReserveTicket(it.ticket)}
                         />
                       ) : (
                         <NormalCard
@@ -423,6 +485,11 @@ export default function ItineraryPage() {
 
           {/* 하단 버튼 고정 */}
           <div className="shrink-0 px-5 pb-5">
+            {reservedToast ? (
+              <div className="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-center text-xs font-bold text-emerald-700">
+                {reservedToast}
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => router.push("/travel")}

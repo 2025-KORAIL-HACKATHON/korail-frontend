@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
 import { useRecommendStore } from "@/stores/recommendStore";
+import { addMyTicket } from "@/lib/ticketStorage";
+import type { PackageItem } from "@/types/recommend";
 
 const PAGE_SIZE = 4;
 
@@ -16,15 +18,17 @@ export default function PackageResultPage() {
   const [sortKey, setSortKey] = useState<"RELEVANCE" | "PRICE_LOW">(
     "RELEVANCE"
   );
+  const [reservedId, setReservedId] = useState<string | null>(null);
 
-  if (!input) {
-    router.replace("/travel/recommend/input");
-    return null;
-  }
-  if (input.travelType !== "PACKAGE") {
-    router.replace("/travel/recommend/itinerary");
-    return null;
-  }
+  useEffect(() => {
+    if (!input) {
+      router.replace("/travel/recommend/input");
+      return;
+    }
+    if (input.travelType !== "PACKAGE") {
+      router.replace("/travel/recommend/itinerary");
+    }
+  }, [input, router]);
 
   const purposes = useMemo(() => {
     const set = new Set<string>();
@@ -54,6 +58,28 @@ export default function PackageResultPage() {
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, safePage]);
 
+  if (!input || input.travelType !== "PACKAGE") {
+    return null;
+  }
+
+  const handleReservePackage = (pkg: PackageItem) => {
+    addMyTicket({
+      trainNo: pkg.provider,
+      departTime: "09:00",
+      arriveTime: "18:00",
+      from: input.region1,
+      to: pkg.region,
+      date: input.startDate || "2025-12-14",
+      price: pkg.price,
+      kind: "PACKAGE",
+      title: pkg.title,
+    });
+    setReservedId(pkg.id);
+    setTimeout(() => {
+      router.push("/my-ticket");
+    }, 800);
+  };
+
   return (
     <MobileFrame showTopBar={false} showBottomBar={false}>
       {/* 전체 overflow-hidden으로 잠금 */}
@@ -81,7 +107,7 @@ export default function PackageResultPage() {
           {/* 본문만 스크롤 */}
           <div className="flex-1 min-h-0 overflow-y-auto px-5 py-6">
             <div className="font-bold text-lg">
-              {input.region1} · {input.period}
+              {input.region1} → {input.region2} · {input.period}
             </div>
             <div className="mt-1 text-sm text-neutral-500">
               목적: {input.purposes.join(", ")}
@@ -107,7 +133,9 @@ export default function PackageResultPage() {
               <select
                 className="h-11 rounded-xl border px-3 text-sm"
                 value={sortKey}
-                onChange={(e) => setSortKey(e.target.value as any)}
+                onChange={(e) =>
+                  setSortKey(e.target.value as "RELEVANCE" | "PRICE_LOW")
+                }
               >
                 <option value="RELEVANCE">관련도순</option>
                 <option value="PRICE_LOW">가격 낮은순</option>
@@ -137,8 +165,22 @@ export default function PackageResultPage() {
                         </span>
                       ))}
                     </div>
-                    <div className="mt-3 font-bold">
-                      {p.price.toLocaleString()}원
+                    <div className="mt-3 flex items-center justify-between">
+                      <div className="font-bold text-sky-600">
+                        {p.price.toLocaleString()}원
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleReservePackage(p)}
+                        className={[
+                          "cursor-pointer h-9 px-4 rounded-full text-xs font-bold",
+                          reservedId === p.id
+                            ? "bg-emerald-500 text-white"
+                            : "bg-sky-500 text-white",
+                        ].join(" ")}
+                      >
+                        {reservedId === p.id ? "예약 완료!" : "예약하기"}
+                      </button>
                     </div>
                   </div>
                 ))

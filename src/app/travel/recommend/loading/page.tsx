@@ -90,23 +90,22 @@ export default function RecommendLoadingPage() {
 
     if (safeInput.travelType === "FREE") {
       const days = periodToDays(safeInput.period);
-      const plan = makeItinerary(days, safeInput.region1, safeInput.purposes);
+      const plan = makeItinerary(days, safeInput.region2 || safeInput.region1, safeInput.purposes);
       setItinerary(plan);
     } else {
-      const matched = ALL_PACKAGES.map((p) => {
+      const dest = safeInput.region2 || safeInput.region1;
+      const scored = ALL_PACKAGES.map((p) => {
         let score = 0;
-        if (p.region === safeInput.region1) score += 3;
+        if (dest.includes(p.region) || p.region.includes(dest)) score += 3;
         if (p.period === safeInput.period) score += 2;
         score += p.purposes.filter((x) =>
           safeInput.purposes.includes(x)
         ).length;
         return { p, score };
-      })
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((x) => x.p);
+      }).sort((a, b) => b.score - a.score);
 
-      setMatchedPackages(matched);
+      const matched = scored.filter((x) => x.score > 0).map((x) => x.p);
+      setMatchedPackages(matched.length > 0 ? matched : ALL_PACKAGES.slice(0, 6));
     }
 
     const t = setTimeout(() => {
