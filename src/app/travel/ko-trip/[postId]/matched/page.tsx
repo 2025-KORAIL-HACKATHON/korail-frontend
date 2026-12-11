@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
-import { mockPosts } from "@/lib/koTripMock";
+import { mockPosts, TripPost } from "@/lib/koTripMock";
+import { getPostById, upsertChatRoom } from "@/lib/koTripStorage";
 import Image from "next/image";
 
 function IconBack() {
@@ -28,28 +29,41 @@ export default function MatchedPage() {
   const postIdRaw = (params as { postId?: string | string[] })?.postId;
   const postId = Array.isArray(postIdRaw) ? postIdRaw[0] : postIdRaw;
 
-  // post 찾아서 작성자 닉네임 가져오기
-  const post = useMemo(() => {
-    if (!postId) return mockPosts[0];
-    return mockPosts.find((p) => p.id === postId) ?? mockPosts[0];
+  const [post, setPost] = useState<TripPost>(mockPosts[0]);
+
+  useEffect(() => {
+    setPost(getPostById(postId));
   }, [postId]);
 
   const authorName = post.nickname || "상대방";
 
-  // 상세페이지와 동일한 규칙으로 썸네일(원하면 사용)
-  const thumb =
-    post.purposeImages?.[Number(post.id) % (post.purposeImages?.length ?? 1)];
-
   // 매칭 완료 페이지 chips도 post 기반으로
   const chips = useMemo(() => {
-    const arr: string[] = [];
-    arr.push(`${post.start} ~ ${post.end} ${post.daysText}`);
-    arr.push("2명 모집");
-    arr.push("중간");
-    arr.push("인당 30만원대");
-    arr.push("여행 목적");
-    return arr;
+    return [
+      `${post.start} ~ ${post.end} ${post.daysText}`,
+      post.region,
+      `${post.people} 모집`,
+      post.intensity,
+      post.budget,
+      post.purpose,
+    ].filter(Boolean);
   }, [post]);
+
+  const onGoChat = () => {
+    const roomId = `room-${post.id}`;
+    upsertChatRoom({
+      id: roomId,
+      postId: post.id,
+      name: authorName,
+      lastText: `[매칭 완료] ${post.title}`,
+      lastAgo: "방금 전",
+    });
+    router.push(
+      `/travel/chat/${roomId}?otherUsername=${encodeURIComponent(
+        authorName
+      )}&postId=${encodeURIComponent(post.id)}`
+    );
+  };
 
   return (
     <MobileFrame showTopBar={false} showBottomBar={false}>
@@ -145,13 +159,7 @@ export default function MatchedPage() {
             {/* 채팅으로 이동 */}
             <button
               type="button"
-              onClick={() =>
-                router.push(
-                  `/travel/chat/room-${
-                    post.id
-                  }?otherUsername=${encodeURIComponent(authorName)}`
-                )
-              }
+              onClick={onGoChat}
               className="cursor-pointer mt-6 w-full h-12 rounded-2xl bg-sky-500 text-white font-black"
             >
               채팅으로 이동

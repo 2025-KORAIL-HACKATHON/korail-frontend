@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import MobileFrame from "@/components/mobile/MobileFrame";
-import { loadChat, saveChat, ChatMessage } from "@/lib/koTripStorage";
-import { mockPosts } from "@/lib/koTripMock";
+import {
+  ChatMessage,
+  getPostById,
+  loadChat,
+  loadChatRooms,
+  saveChat,
+  updateChatRoomLastMessage,
+} from "@/lib/koTripStorage";
+import { mockPosts, TripPost } from "@/lib/koTripMock";
 
 function IconBack() {
   return (
@@ -43,7 +51,7 @@ function IconSend() {
 
 function pickReply(userText: string) {
   const t = userText.trim();
-  if (/안녕|하이|반가/i.test(t)) return "안녕하세요! 😊";
+  if (/안녕|하이|반가/i.test(t)) return "안녕하세요! 반갑습니다 😊";
   if (/가능|되나요|되요|돼요|괜찮/i.test(t))
     return "네 가능해요! 일정만 맞춰보면 좋을 것 같아요.";
   if (/시간|언제|몇시|날짜/i.test(t))
@@ -62,31 +70,50 @@ function pickReply(userText: string) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-export default function ChatRoomPage() {
+function ChatRoomContent() {
   const router = useRouter();
   const params = useParams<{ roomId: string }>();
   const roomId = params.roomId;
   const searchParams = useSearchParams();
-  const otherUsername = searchParams.get("otherUsername")?.trim() || "닉네임";
+  const queryUsername = searchParams.get("otherUsername")?.trim() || "";
+  const queryPostId = searchParams.get("postId")?.trim() || "";
 
-  // 헤더 타이틀
-  const title = useMemo(() => otherUsername, [otherUsername]);
+  const [title, setTitle] = useState(queryUsername || "여행 메이트");
+  const [previewPost, setPreviewPost] = useState<TripPost>(mockPosts[0]);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
+  const [applied, setApplied] = useState(false);
+
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  // IME 조합 상태 추적 (중요)
   const isComposingRef = useRef(false);
-
-  // 상대방 자동응답 타이머 정리용
   const replyTimerRef = useRef<number | null>(null);
 
-  const previewPost = mockPosts[0];
-
   useEffect(() => {
+    const rooms = loadChatRooms();
+    const room = rooms.find((r) => r.id === roomId);
+    const resolvedPostId =
+      queryPostId || room?.postId || roomId.replace(/^room-/, "");
+    const post = getPostById(resolvedPostId);
+    setPreviewPost(post);
+
+    const resolvedName = queryUsername || room?.name || post.nickname || "여행 메이트";
+    setTitle(resolvedName);
+
     const existing = loadChat(roomId);
-    setMsgs(existing);
-  }, [roomId]);
+    if (existing.length > 0) {
+      setMsgs(existing);
+    } else {
+      const welcome: ChatMessage = {
+        id: `welcome-${roomId}`,
+        roomId,
+        from: "other",
+        text: `안녕하세요! '${post.title}' 모집글 보고 연락 주셨나요? 편하게 일정 얘기해봐요 😊`,
+        ts: Date.now(),
+      };
+      setMsgs([welcome]);
+      saveChat(roomId, [welcome]);
+    }
+  }, [roomId, queryUsername, queryPostId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -100,6 +127,33 @@ export default function ChatRoomPage() {
       }
     };
   }, []);
+
+  const thumb = useMemo(
+    () => previewPost.purposeImages?.[0] ?? "/images/travel.png",
+    [previewPost]
+  );
+
+  const appendReply = (replyText: string, delayMs = 800) => {
+    if (replyTimerRef.current != null) {
+      window.clearTimeout(replyTimerRef.current);
+    }
+    replyTimerRef.current = window.setTimeout(() => {
+      const reply: ChatMessage = {
+        id: crypto.randomUUID(),
+        roomId,
+        from: "other",
+        text: replyText,
+        ts: Date.now(),
+      };
+      setMsgs((prev) => {
+        const next = [...prev, reply];
+        saveChat(roomId, next);
+        return next;
+      });
+      updateChatRoomLastMessage(roomId, replyText, title, previewPost.id);
+      replyTimerRef.current = null;
+    }, delayMs);
+  };
 
   const send = () => {
     const t = text.trim();
@@ -116,32 +170,28 @@ export default function ChatRoomPage() {
     const afterMy = [...msgs, myMsg];
     setMsgs(afterMy);
     saveChat(roomId, afterMy);
-
-    // 먼저 비우기
+    updateChatRoomLastMessage(roomId, t, title, previewPost.id);
     setText("");
 
-    // 2) 상대방 자동 답장
     const delay = 800 + Math.floor(Math.random() * 800);
-    if (replyTimerRef.current != null)
-      window.clearTimeout(replyTimerRef.current);
+    appendReply(pickReply(t), delay);
+  };
 
-    replyTimerRef.current = window.setTimeout(() => {
-      const reply: ChatMessage = {
-        id: crypto.randomUUID(),
-        roomId,
-        from: "other",
-        text: pickReply(t),
-        ts: Date.now(),
-      };
-
-      setMsgs((prev) => {
-        const next = [...prev, reply];
-        saveChat(roomId, next);
-        return next;
-      });
-
-      replyTimerRef.current = null;
-    }, delay);
+  const handleApplyCompanion = () => {
+    if (applied) return;
+    setApplied(true);
+    const sysMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      roomId,
+      from: "system",
+      text: "동행 신청을 보냈습니다.",
+      ts: Date.now(),
+    };
+    const next = [...msgs, sysMsg];
+    setMsgs(next);
+    saveChat(roomId, next);
+    updateChatRoomLastMessage(roomId, "동행 신청을 보냈습니다.", title, previewPost.id);
+    appendReply("동행 신청 확인했어요! 같이 즐거운 여행 만들어요 🎉", 900);
   };
 
   return (
@@ -164,24 +214,42 @@ export default function ChatRoomPage() {
         </header>
 
         {/* 상단 모집글 요약 */}
-        <div className="shrink-0 px-4 py-3 border-b border-gray-300 bg-white">
+        <div className="shrink-0 px-4 py-3 border-b border-gray-200 bg-white">
           <div className="flex gap-3">
-            <div className="h-14 w-14 rounded-lg bg-neutral-200 shrink-0" />
+            <div className="relative h-14 w-14 rounded-lg bg-neutral-200 shrink-0 overflow-hidden">
+              <Image
+                src={thumb}
+                alt={previewPost.title}
+                fill
+                sizes="56px"
+                className="object-cover"
+              />
+            </div>
             <div className="flex-1 min-w-0">
-              <div className="font-black text-sm">{previewPost.title}</div>
+              <div className="font-black text-sm line-clamp-1">
+                {previewPost.title}
+              </div>
               <div className="text-xs text-neutral-600 line-clamp-1">
                 {previewPost.desc}
               </div>
               <div className="mt-2 flex gap-2">
                 <button
                   type="button"
-                  className="h-8 px-3 rounded-md border text-xs"
+                  onClick={handleApplyCompanion}
+                  disabled={applied}
+                  className={[
+                    "cursor-pointer h-8 px-3 rounded-md border text-xs font-semibold",
+                    applied
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-sky-400 text-sky-600 bg-sky-50",
+                  ].join(" ")}
                 >
-                  동행 신청하기
+                  {applied ? "동행 신청 완료 ✓" : "동행 신청하기"}
                 </button>
                 <button
                   type="button"
-                  className="h-8 px-3 rounded-md border text-xs"
+                  onClick={() => router.push(`/travel/ko-trip/${previewPost.id}`)}
+                  className="cursor-pointer h-8 px-3 rounded-md border border-neutral-300 text-xs text-neutral-700"
                 >
                   모집글 확인하기
                 </button>
@@ -193,25 +261,33 @@ export default function ChatRoomPage() {
         {/* 메시지 영역 */}
         <div className="flex-1 min-h-0 overflow-y-auto bg-neutral-50 px-4 py-4">
           <div className="flex flex-col gap-3">
-            {msgs.map((m) => (
-              <div
-                key={m.id}
-                className={
-                  m.from === "me" ? "flex justify-end" : "flex justify-start"
-                }
-              >
-                <div
-                  className={[
-                    "max-w-[72%] rounded-2xl px-4 py-3 text-sm",
-                    m.from === "me"
-                      ? "bg-sky-400 text-white"
-                      : "bg-white text-neutral-900",
-                  ].join(" ")}
-                >
-                  {m.text}
+            {msgs.map((m) =>
+              m.from === "system" ? (
+                <div key={m.id} className="flex justify-center">
+                  <div className="px-3 py-1 rounded-full bg-neutral-200 text-neutral-600 text-xs">
+                    {m.text}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ) : (
+                <div
+                  key={m.id}
+                  className={
+                    m.from === "me" ? "flex justify-end" : "flex justify-start"
+                  }
+                >
+                  <div
+                    className={[
+                      "max-w-[72%] rounded-2xl px-4 py-3 text-sm",
+                      m.from === "me"
+                        ? "bg-sky-400 text-white"
+                        : "bg-white text-neutral-900 shadow-xs",
+                    ].join(" ")}
+                  >
+                    {m.text}
+                  </div>
+                </div>
+              )
+            )}
             <div ref={bottomRef} />
           </div>
         </div>
@@ -222,7 +298,6 @@ export default function ChatRoomPage() {
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              // IME 조합 시작/끝 추적
               onCompositionStart={() => {
                 isComposingRef.current = true;
               }}
@@ -231,10 +306,7 @@ export default function ChatRoomPage() {
               }}
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;
-
-                //  조합 중 Enter는 "확정" 용도라 전송 금지
                 if (isComposingRef.current) return;
-
                 e.preventDefault();
                 send();
               }}
@@ -244,7 +316,7 @@ export default function ChatRoomPage() {
             <button
               type="button"
               onClick={send}
-              className="h-11 w-11 rounded-full bg-white border flex items-center justify-center"
+              className="cursor-pointer h-11 w-11 rounded-full bg-white border flex items-center justify-center"
               aria-label="전송"
             >
               <IconSend />
@@ -253,5 +325,13 @@ export default function ChatRoomPage() {
         </div>
       </div>
     </MobileFrame>
+  );
+}
+
+export default function ChatRoomPage() {
+  return (
+    <Suspense fallback={null}>
+      <ChatRoomContent />
+    </Suspense>
   );
 }
